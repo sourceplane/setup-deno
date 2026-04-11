@@ -1,0 +1,32 @@
+apiVersion: tinx.io/v1
+kind: Provider
+metadata:
+  namespace: sourceplane
+  name: setup-deno
+  version: v2.7.12
+  description: Deno toolchain launcher for tinx workspaces
+  homepage: https://github.com/sourceplane/setup-deno
+  license: Apache-2.0
+spec:
+  runtime: binary
+  entrypoint: setup-deno
+  platforms:
+    - os: darwin
+      arch: amd64
+      binary: bin/darwin/amd64/setup-deno
+    - os: darwin
+      arch: arm64
+      binary: bin/darwin/arm64/setup-deno
+    - os: linux
+      arch: amd64
+      binary: bin/linux/amd64/setup-deno
+    - os: linux
+      arch: arm64
+      binary: bin/linux/arm64/setup-deno
+  env:
+    SETUP_DENO_PROVIDER_HOME: ${provider_home}
+    SETUP_DENO_INSTALL_ROOT: ${provider_home}/toolchains
+    SETUP_DENO_CURRENT_LINK: ${provider_home}/toolchains/current
+    SETUP_DENO_DEFAULT_VERSION: ${provider_version}
+  path:
+    - toolchains/current/bin

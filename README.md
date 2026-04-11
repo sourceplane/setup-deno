@@ -1,80 +1,116 @@
-# tinx provider: setup-deno
+# setup-deno
 
-`setup-deno` is a production-oriented tinx provider implemented in Rust that installs the Deno CLI into a tinx-managed bin directory.
+`setup-deno` is a Rust tinx provider that makes Deno feel like a native workspace runtime instead of a one-shot setup script.
 
-## Features
+The provider binary is the executable tinx places on `PATH`. On first use it resolves the configured Deno release, downloads the matching upstream archive, verifies the published checksum, installs the binary into the tinx provider store, and then delegates the CLI invocation to the real `deno` binary.
 
-- Linux + macOS support for `amd64` and `arm64`
-- Stateless, idempotent installs
-- Verifies downloaded archive checksum from official Deno release checksums
-- Provider + runtime hook manifests in Kubernetes-style YAML
-- OCI packaging for GHCR (`ghcr.io/<org>/setup-deno:v0.1.0`)
+## Why this shape
+
+tinx providers are packaged binaries plus metadata. They do not currently have explicit `resolve`, `install`, and `activate` lifecycle hooks, and workspace manifests do not expose alias-scoped provider inputs. Given those constraints, the cleanest native fit today is:
+
+- pin the default Deno version in the provider artifact version
+- alias the provider as `deno` inside a workspace
+- cache the real Deno toolchain under the provider store
+- expose that cache through `spec.path` and the alias shim tinx already manages
+
+That keeps the user experience close to GitHub `setup-*` actions while still respecting tinx's runtime model.
 
 ## Repository layout
 
-- `src/main.rs` — provider runtime implementation
-- `provider/provider.yaml` — tinx `Provider` manifest
-- `provider/runtime-hooks.yaml` — tinx runtime hook example
-- `packaging/` — OCI artifact metadata and Dockerfile
-- `scripts/package-oci.sh` — local OCI build helper
-- `scripts/push-oci.sh` — local OCI push helper
-- `scripts/test-runtime.sh` — local validation (`deno --version`)
-- `examples/workspace.tinx.yaml` — sample tinx workspace config
+- `tinx.yaml`: tinx provider manifest
+- `src/main.rs`: Rust launcher that resolves, installs, and delegates to Deno
+- `examples/workspace.tinx.yaml`: declarative workspace example
+- `scripts/build-dist.sh`: builds release binaries into tinx's expected dist layout
+- `scripts/package-oci.sh`: packages and optionally pushes the OCI artifact with tinx
+- `scripts/test-runtime.sh`: host-platform smoke test for the launcher
+- `docs/architecture-review.md`: fit analysis, gaps, and recommendations for tinx
+
+## Version model
+
+The provider tag is the default Deno version. For example:
+
+- `ghcr.io/sourceplane/setup-deno:v2.7.12` pins Deno `v2.7.12`
+- `ghcr.io/sourceplane/setup-deno:latest` resolves to the latest published provider artifact
+
+Because tinx writes the resolved registry digest into `tinx.lock`, a workspace that starts from `:latest` still becomes reproducible after sync.
+
+The provider also accepts an escape hatch override through `SETUP_DENO_VERSION`, but the recommended declarative model is to pin the provider tag in the workspace manifest.
 
 ## Local development
 
 ```bash
 cargo fmt
 cargo clippy --all-targets -- -D warnings
-cargo test --all-targets
+cargo test
 ./scripts/test-runtime.sh
 ```
 
-## Provider usage
+## Build the OCI layout locally
 
-1. Publish artifact to GHCR:
+1. Build the host binary or one or more release targets:
 
 ```bash
-./scripts/package-oci.sh ghcr.io/<org>/setup-deno:v0.1.0
-./scripts/push-oci.sh ghcr.io/<org>/setup-deno:v0.1.0
+./scripts/build-dist.sh
 ```
 
-2. Reference provider in tinx workspace manifest:
+2. Package the provider as an OCI layout with tinx:
+
+```bash
+./scripts/package-oci.sh
+```
+
+3. Push the packaged artifact to GHCR:
+
+```bash
+./scripts/package-oci.sh ghcr.io/sourceplane/setup-deno:v2.7.12
+```
+
+`package-oci.sh` uses `tinx release --skip-build`, so Rust stays responsible for compilation while tinx stays responsible for OCI packaging and registry publishing.
+
+## Workspace usage
+
+Example workspace manifest:
 
 ```yaml
-apiVersion: tinx.sourceplane.ai/v1alpha1
+apiVersion: tinx.io/v1
 kind: Workspace
-metadata:
-  name: deno-sample
-spec:
-  providers:
-    - name: setup-deno
-      ref: ghcr.io/<org>/setup-deno:v0.1.0
+workspace: deno-sample
+providers:
+  deno:
+    source: ghcr.io/sourceplane/setup-deno:v2.7.12
 ```
 
-3. When tinx resolves runtime, `setup-deno` installs `deno` to `${TINX_BIN_DIR}` and runtime PATH should include that directory.
-
-## Release process (`v0.x.x`)
-
-- Tag and push:
+Initialize and run:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+tinx init ./examples/workspace.tinx.yaml
+tinx --workspace ./examples -- deno --version
+tinx --workspace ./examples -- deno eval 'console.log(Deno.version.deno)'
 ```
 
-- CI builds/tests provider, publishes OCI image to GHCR, and creates a GitHub release.
-- `provider-ghcr-e2e` also validates tinx-native packaging with `tinx release` and installs the published artifact from GHCR.
+What happens on the first invocation:
 
-## GitHub bootstrapping commands
+1. tinx materializes the `setup-deno` provider binary and places the alias shim in `.workspace/bin/deno`
+2. the provider resolves the configured Deno version
+3. the provider downloads and verifies the upstream Deno archive
+4. the provider installs Deno under `${provider_home}/toolchains/<version>/<target>/bin/deno`
+5. the provider updates `${provider_home}/toolchains/current`
+6. the provider delegates the original CLI arguments to the installed Deno binary
 
-Use `gh` CLI to create and initialize the remote repo:
+Subsequent calls are idempotent and reuse the cached toolchain.
 
-```bash
-gh repo create tinx-provider-setup-deno --public --source=. --remote=origin --push
-```
+## Release process
 
-Then create/merge iterative PRs (bootstrap, core logic, packaging, CI/CD, testing) with `gh pr create`.
+This repository uses GitHub Actions for CI and tagged releases:
+
+- `ci.yml` runs formatting, linting, unit tests, target checks, and a runtime smoke test
+- `release.yml` builds all supported platform binaries, packages them with tinx, pushes the OCI artifact to GHCR, smoke-tests installation from GHCR, and creates a GitHub release
+
+Release tags are expected to match `metadata.version` in `tinx.yaml`.
+
+## Architectural review
+
+The architectural fit analysis and tinx recommendations live in [docs/architecture-review.md](docs/architecture-review.md).
 
 ## License
 
