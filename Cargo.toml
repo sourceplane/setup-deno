@@ -1,0 +1,17 @@
+[package]
+name = "setup-deno"
+version = "0.1.0"
+edition = "2021"
+description = "A tinx-native Deno toolchain provider launcher"
+license = "Apache-2.0"
+repository = "https://github.com/sourceplane/setup-deno"
+
+[dependencies]
+anyhow = "1.0"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+sha2 = "0.10"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3.13"

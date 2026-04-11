@@ -1,0 +1,8 @@
+/target
+/.tinx
+/dist
+/oci
+/oci-latest
+/tmp
+*.log
+.env
