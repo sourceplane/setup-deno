@@ -1,0 +1,9 @@
+apiVersion: tinx.sourceplane.ai/v1alpha1
+kind: RuntimeHook
+metadata:
+  name: setup-deno-hook
+spec:
+  phase: resolve
+  run:
+    providerRef:
+      name: setup-deno

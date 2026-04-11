@@ -1,0 +1,11 @@
+apiVersion: tinx.sourceplane.ai/v1alpha1
+kind: Workspace
+metadata:
+  name: deno-sample
+spec:
+  providers:
+    - name: setup-deno
+      ref: ghcr.io/<org>/setup-deno:v0.1.0
+  runtime:
+    env:
+      TINX_DENO_VERSION: v2.4.0
