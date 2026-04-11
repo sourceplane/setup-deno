@@ -173,7 +173,7 @@ jobs:
           tmpdir="$(mktemp -d)"
           trap 'rm -rf "$tmpdir"' EXIT
           VERSION_REF="${{ steps.vars.outputs.version_ref }}"
-          TMPDIR_PATH="$tmpdir" python3 - <<'PY'
+          TMPDIR_PATH="$tmpdir" VERSION_REF="$VERSION_REF" python3 - <<'PY'
           from pathlib import Path
           import os
 
