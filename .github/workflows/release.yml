@@ -153,19 +153,19 @@ jobs:
           trap 'rm -rf "$tmpdir"' EXIT
           VERSION_REF="${{ steps.vars.outputs.version_ref }}"
           TMPDIR_PATH="$tmpdir" python3 - <<'PY'
-from pathlib import Path
-import os
+          from pathlib import Path
+          import os
 
-Path(os.environ["TMPDIR_PATH"], "tinx.yaml").write_text(
-    "apiVersion: tinx.io/v1\n"
-    "kind: Workspace\n"
-    "workspace: smoke\n"
-    "providers:\n"
-    "  deno:\n"
-    f"    source: {os.environ['VERSION_REF']}\n",
-    encoding="utf-8",
-)
-PY
+          Path(os.environ["TMPDIR_PATH"], "tinx.yaml").write_text(
+              "apiVersion: tinx.io/v1\n"
+              "kind: Workspace\n"
+              "workspace: smoke\n"
+              "providers:\n"
+              "  deno:\n"
+              f"    source: {os.environ['VERSION_REF']}\n",
+              encoding="utf-8",
+          )
+          PY
           tinx init "$tmpdir/tinx.yaml"
           tinx --workspace "$tmpdir" -- deno --version
           tinx --workspace "$tmpdir" -- deno eval 'console.log(Deno.version.deno)'
