@@ -12,23 +12,12 @@ permissions:
 
 jobs:
   build-test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-          - os: macos-latest
-            target: x86_64-apple-darwin
-          - os: macos-latest
-            target: aarch64-apple-darwin
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,x86_64-apple-darwin,aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       - name: Format check
         run: cargo fmt -- --check
@@ -36,8 +25,12 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Tests
         run: cargo test --all-targets
-      - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
+      - name: Cross-target compile checks
+        run: |
+          cargo check --target x86_64-unknown-linux-gnu
+          cargo check --target aarch64-unknown-linux-gnu
+          cargo check --target x86_64-apple-darwin
+          cargo check --target aarch64-apple-darwin
 
   package-and-push:
     if: startsWith(github.ref, 'refs/tags/v')

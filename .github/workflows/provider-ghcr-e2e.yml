@@ -1,0 +1,67 @@
+name: provider-ghcr-e2e
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  push-install-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build tinx
+        run: |
+          mkdir -p bin
+          go install github.com/sourceplane/tinx/cmd/tinx@latest
+          cp "$(go env GOPATH)/bin/tinx" bin/tinx
+
+      - name: Build setup-deno provider
+        run: |
+          mkdir -p dist
+          cargo build --release
+          cp target/release/setup-deno dist/setup-deno
+
+      - name: Compute GHCR ref
+        id: vars
+        run: |
+          owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          echo "ref=ghcr.io/${owner}/setup-deno:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Package and push provider with tinx
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./bin/tinx release \
+            --manifest provider/provider.yaml \
+            --main ./dist/setup-deno \
+            --dist ./dist \
+            --output ./oci \
+            --push "${{ steps.vars.outputs.ref }}"
+
+      - name: Install from GHCR
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./bin/tinx --tinx-home "$RUNNER_TEMP/tinx-home" install setup-deno "${{ steps.vars.outputs.ref }}"

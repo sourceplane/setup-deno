@@ -64,6 +64,7 @@ git push origin v0.1.0
 ```
 
 - CI builds/tests provider, publishes OCI image to GHCR, and creates a GitHub release.
+- `provider-ghcr-e2e` also validates tinx-native packaging with `tinx release` and installs the published artifact from GHCR.
 
 ## GitHub bootstrapping commands
 
