@@ -34,6 +34,11 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      - name: Install cross compiler for linux/arm64 checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
       - name: Target checks
         run: |
           cargo check --locked --target x86_64-unknown-linux-gnu
