@@ -93,10 +93,14 @@ jobs:
       - name: Upload darwin artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dist-darwin
-          path: |
-            dist/bin/darwin/amd64/setup-deno
-            dist/bin/darwin/arm64/setup-deno
+          name: dist-darwin-amd64
+          path: dist/bin/darwin/amd64/setup-deno
+
+      - name: Upload darwin arm64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-darwin-arm64
+          path: dist/bin/darwin/arm64/setup-deno
 
   package-publish:
     runs-on: ubuntu-latest
@@ -108,12 +112,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download release artifacts
+      - name: Download linux/amd64 artifact
         uses: actions/download-artifact@v4
         with:
-          path: .
-          pattern: dist-*
-          merge-multiple: true
+          name: dist-linux-amd64
+          path: dist/bin/linux/amd64
+
+      - name: Download linux/arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-linux-arm64
+          path: dist/bin/linux/arm64
+
+      - name: Download darwin/amd64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-darwin-amd64
+          path: dist/bin/darwin/amd64
+
+      - name: Download darwin/arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-darwin-arm64
+          path: dist/bin/darwin/arm64
 
       - name: Install Go
         uses: actions/setup-go@v5
